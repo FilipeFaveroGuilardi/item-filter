@@ -1,6 +1,6 @@
 package com.github.FilipeFaveroGuilardi.apiFatherStore.repository;
 
-import java.util.Set;
+import java.util.List;
 
 import com.github.FilipeFaveroGuilardi.apiFatherStore.model.Product;
 
@@ -9,14 +9,14 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface ProductRepository extends JpaRepository<Product, Integer> {
 @Query("""
-SELECT Product FROM products AS p 
-INNER JOIN ProductSupplier s ON p.product_id = s.product_label_id 
-WHERE s.product_price = (
-	SELECT MIN(sub_s.product_price)
-	FROM products_supliers sub_s
-	WHERE sub_s.product_label_id = p.product_id
+SELECT p FROM Product p 
+JOIN p.suppliers s 
+WHERE s.price = (
+	SELECT MIN(sub_s.price)
+	FROM ProductSupplier sub_s
+	WHERE sub_s.product = p
 )
-ORDER BY p.product_id
+ORDER BY p.id
 """)
-	Set<Product> getProductsByMinimumPrice();
+	List<Product> getCheapestProducts();
 }
