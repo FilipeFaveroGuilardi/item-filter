@@ -11,4 +11,3 @@ CREATE TABLE IF NOT EXISTS products_supliers (
 	FOREIGN KEY(product_label_id) REFERENCES products(product_id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_price ON products_supliers (product_price)
