@@ -1,102 +1,100 @@
 package com.github.FilipeFaveroGuilardi.apiFatherStore.service;
 
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Objects;
 
 import com.github.FilipeFaveroGuilardi.apiFatherStore.controller.dto.input.CreateProductDTO;
 import com.github.FilipeFaveroGuilardi.apiFatherStore.controller.dto.input.UpdateProductDTO;
 import com.github.FilipeFaveroGuilardi.apiFatherStore.controller.dto.input.UpdateSuppliersDTO;
 import com.github.FilipeFaveroGuilardi.apiFatherStore.model.Product;
 import com.github.FilipeFaveroGuilardi.apiFatherStore.model.ProductSupplier;
+import com.github.FilipeFaveroGuilardi.apiFatherStore.model.exceptions.ProductCreationException;
+import com.github.FilipeFaveroGuilardi.apiFatherStore.model.exceptions.ProductNotFoundException;
 import com.github.FilipeFaveroGuilardi.apiFatherStore.repository.ProductRepository;
-import com.github.FilipeFaveroGuilardi.apiFatherStore.repository.ProductSupplierRepository;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 @Service
 public class ProductService {
+	private ProductSupplierService productSupplierService;
 	private ProductRepository productRepository;
 
 	@Autowired
-	public ProductService(ProductRepository productRepository,
-			ProductSupplierRepository productSupplierRepository) {
+	public ProductService(ProductSupplierService productSupplierService, ProductRepository productRepository) {
+		this.productSupplierService = productSupplierService;
 		this.productRepository = productRepository;
 	}
 
-	public List<Product> getAllProducts() {
-		return productRepository.findAll();
+	public Page<Product> getAllProductsApplyingPagination(int numberOfPages, int pageOffset) {
+		Pageable pageable = PageRequest.of(pageOffset, numberOfPages);
+		return productRepository.findAll(pageable);
 	}
 
-	public List<Product> getCheapestProducts() {
-		return productRepository.getCheapestProducts();
+	public Page<Product> getCheapestProductsApplyingPagination(int numberOfPages, int pageOffset) {
+		Pageable pageable = PageRequest.of(pageOffset, numberOfPages);
+		return productRepository.getCheapestProducts(pageable);
 	}
 
 	public void createProduct(CreateProductDTO createProductDTO) {
 		Product newProduct = createOrGetProduct(createProductDTO);
-		ProductSupplier newProductSupplier = ProductSupplier.builder()
-				.price(createProductDTO.price())
-				.supplierName(createProductDTO.supplierName())
-				.product(newProduct)
-				.build();
-
-		newProduct.addSupplier(newProductSupplier);
+		productSupplierService.createProductSupplier
+			(newProduct, createProductDTO.name(), createProductDTO.price());
 
 		productRepository.save(newProduct);
 	}
 
 	public void updateProduct(int id, UpdateProductDTO updateProductDTO) {
-		Product product = productRepository.findById(id)
-		.orElseThrow(() -> new IllegalArgumentException("Product do not exists"));
-			
-		if (!updateProductDTO.id().equals(null) 
-		&& !productRepository.existsById(updateProductDTO.id())) {
-			product.setId(updateProductDTO.id());
-			productRepository.deleteById(product.getId());
-		}
-
-		if (!updateProductDTO.name().equals(null)) {
-			product.setProductName(updateProductDTO.name());
-		}
-
-		for (UpdateSuppliersDTO suppliersDTO : updateProductDTO.suppliers()) {
-			ProductSupplier supplier = product.getSuppliers().stream()
-				.filter(
-					v -> suppliersDTO.id().equals(v.getId())
-				).collect(Collectors.toList()).getFirst();
-
-			if (supplier.equals(null)) continue;
-
-			product.removeSupplier(supplier);
-
-			if (!suppliersDTO.price().equals(null)) {
-				supplier.setPrice(suppliersDTO.price());
-			}
-
-			if (!suppliersDTO.supplierName().equals(null)) {
-				supplier.setSupplierName(suppliersDTO.supplierName());
-			}
-
-			product.addSupplier(supplier);
-		}
-
+		Product product = findProductOrThrowProductNotFoundException(id);
+		updateProductNameIfPresent(product, updateProductDTO.name());
+		updateProductSuppliers(product, updateProductDTO.suppliers());
 		productRepository.save(product);
 	}
 
 	public void deleteProduct(int id) {
-		if (productRepository.existsById(id)) {
-			throw new IllegalArgumentException("id do not exists");
-		}
+		if (productRepository.existsById(id))
+			throw new ProductNotFoundException(id);
+		
 		productRepository.deleteById(id);
 	}
 
+	private void updateProductSuppliers(Product product, List<UpdateSuppliersDTO> suppliersDTO) {
+		for (UpdateSuppliersDTO updateDTO : suppliersDTO) {
+			int id = updateDTO.id();
+			ProductSupplier supplierInProduct = productSupplierService.findSupplierInProduct(product, id);
+
+			if (Objects.isNull(supplierInProduct)) continue;
+
+			productSupplierService.updateSupplier(updateDTO, supplierInProduct);
+		}
+	}
+
+	private Product findProductOrThrowProductNotFoundException(int id) {
+		return productRepository.findById(id)
+				.orElseThrow(() -> new ProductNotFoundException(id));
+	}
+
+	private void updateProductNameIfPresent(Product product, String name) {
+		if (product.getProductName() == name)
+			throw new ProductCreationException("Invalid name", "Trying to pass the same name to product");
+		if (Objects.isNull(name))
+			return;
+
+		product.setProductName(name);
+	}
+
 	private Product createOrGetProduct(CreateProductDTO dto) {
-		if (productRepository.existsById(dto.id())) {
-			return productRepository.findById(dto.id())
-					.orElseThrow(() -> new RuntimeException("Product do not exists"));
+		int id = dto.id();
+
+		if (productRepository.existsById(id)) {
+			return findProductOrThrowProductNotFoundException(id);
 		}
 
-		Product newProduct = Product.builder().id(dto.id()).productName(dto.name()).build();
+		Product newProduct = Product.builder().id(id).productName(dto.name()).build();
 		return newProduct;
 	}
+
 }
