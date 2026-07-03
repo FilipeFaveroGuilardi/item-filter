@@ -28,6 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/products")
 public class ProductController {
+	private final int BASE_PAGINATION_PARAM_COUNT = 2;
+
 	private ProductService productService;
 	private OutputProductMapperService outputProductMapperService;
 
@@ -41,11 +43,24 @@ public class ProductController {
 	public ResponseEntity<PaginatedResult<ProductsResponseDTO>> getAllProducts(
 		@RequestParam(defaultValue = "0") int pageOffset,
 		@RequestParam(defaultValue = "" + PaginationConstants.DEFAULT_NUMBER_OF_PAGES) int numberOfPages,
+		@RequestParam(defaultValue = "", required = false) String productName,
+		@RequestParam(defaultValue = "", required = false) String supplierName,
 		HttpServletRequest httpServletRequest
 	) {
 		Page<ProductsResponseDTO> products = productService
 			.getAllProductsApplyingPagination(numberOfPages, pageOffset)
 			.map(outputProductMapperService::mapProductToProductsResponseDTO);
+
+		if (httpServletRequest.getParameterMap().size() > BASE_PAGINATION_PARAM_COUNT) {
+			products = productService
+				.searchThroughAllProductsApplyingPagination(
+					numberOfPages, 
+					pageOffset,
+					productName,
+					supplierName
+				)
+				.map(outputProductMapperService::mapProductToProductsResponseDTO);
+		} 
 
 		PaginatedResult<ProductsResponseDTO> paginatedResult = PaginationHelper
 			.BuildPaginatedResult(products, httpServletRequest);
@@ -57,11 +72,24 @@ public class ProductController {
 	public ResponseEntity<PaginatedResult<CheapestProductResponseDTO>> getCheapestsProducts(
 		@RequestParam(defaultValue = "0") int pageOffset,
 		@RequestParam(defaultValue = "" + PaginationConstants.DEFAULT_NUMBER_OF_PAGES) int numberOfPages,
+		@RequestParam(defaultValue = "", required = false) String productName,
+		@RequestParam(defaultValue = "", required = false) String supplierName,
 		HttpServletRequest httpServletRequest
 	) {
 		Page<CheapestProductResponseDTO> products = productService
 			.getCheapestProductsApplyingPagination(numberOfPages, pageOffset)
 			.map(outputProductMapperService::mapProductToCheapestProductResponseDTO);
+
+		if (httpServletRequest.getParameterMap().size() > BASE_PAGINATION_PARAM_COUNT) {
+			products = productService
+				.searchThroughCheapestProductsApplyingPagination(
+					numberOfPages,
+					pageOffset,
+					productName,
+					supplierName
+				)
+				.map(outputProductMapperService::mapProductToCheapestProductResponseDTO);
+		}
 
 		PaginatedResult<CheapestProductResponseDTO> paginatedResult = PaginationHelper
 			.BuildPaginatedResult(products, httpServletRequest);
