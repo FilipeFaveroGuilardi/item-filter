@@ -10,12 +10,14 @@ import com.github.FilipeFaveroGuilardi.apiFatherStore.model.Product;
 import com.github.FilipeFaveroGuilardi.apiFatherStore.model.ProductSupplier;
 import com.github.FilipeFaveroGuilardi.apiFatherStore.model.exceptions.ProductCreationException;
 import com.github.FilipeFaveroGuilardi.apiFatherStore.model.exceptions.ProductNotFoundException;
+import com.github.FilipeFaveroGuilardi.apiFatherStore.model.specifications.ProductSpecification;
 import com.github.FilipeFaveroGuilardi.apiFatherStore.repository.ProductRepository;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -34,9 +36,21 @@ public class ProductService {
 		return productRepository.findAll(pageable);
 	}
 
+	public Page<Product> searchThroughAllProductsApplyingPagination(int numberOfPages, int pageOffset, String productName, String supplierName) {
+		Pageable pageable = PageRequest.of(pageOffset, numberOfPages);
+		Specification<Product> specification = ProductSpecification.getPredicate(productName, supplierName);
+		return productRepository.findAll(specification, pageable);
+	}
+
 	public Page<Product> getCheapestProductsApplyingPagination(int numberOfPages, int pageOffset) {
 		Pageable pageable = PageRequest.of(pageOffset, numberOfPages);
 		return productRepository.getCheapestProducts(pageable);
+	}
+
+	public Page<Product> searchThroughCheapestProductsApplyingPagination(int numberOfPages, int pageOffset, String productName, String supplierName) {
+		Pageable pageable = PageRequest.of(pageOffset, numberOfPages);
+		Specification<Product> specification = ProductSpecification.getPredicate(productName, supplierName);
+		return productRepository.getCheapestProducts(specification, pageable);
 	}
 
 	public void createProduct(CreateProductDTO createProductDTO) {
